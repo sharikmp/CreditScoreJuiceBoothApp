@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Credit Score Challenge + Uniform Gauge</title>
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color:#f7f9f7; min-height:100vh; }
+
+    /* Buttons & container */
+    .color-button { transition: all .2s ease-in-out; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -2px rgba(0,0,0,.06); border:3px solid transparent; }
+    .color-button:hover{ opacity:.9; transform: translateY(-2px); }
+    .color-button:active{ transform: translateY(0); }
+    .booth-container{ background:#fff; border:10px solid #a3e635; box-shadow: 0 20px 25px -5px rgba(0,0,0,.1), 0 8px 10px -6px rgba(0,0,0,.1); }
+
+    /* Uniform modern gauge (numbers removed) */
+    .gauge-card{ background:linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.01)); border:1px solid rgba(0,0,0,.05); border-radius:16px; padding:16px; }
+    .gauge{ position:relative; aspect-ratio: 2 / 1; width:100%; }
+    .g-needle{ transform-origin: 50% 80%; transition: transform 900ms cubic-bezier(.23,1,.32,1); filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+    .g-needle-shaft{ fill:#1f2937; }
+    .g-needle-cap{ fill:#9ca3af; }
+    .g-readout{ position:absolute; left:50%; bottom:9%; translate:-50% 0; text-align:center; }
+    .g-band{ font-size: clamp(12px,1.7vw,14px); color:#4b5563; text-transform:uppercase; letter-spacing:1.6px; }
+    .g-legend{ display:grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap:8px; margin-top:10px; }
+    .g-legend .item{ display:flex; align-items:center; gap:8px; color:#374151; font-size:12px; }
+    .g-legend .sw{ width:14px; height:14px; border-radius:4px; border:1px solid rgba(0,0,0,.2); }
+  </style>
+</head>
+<body class="flex items-center justify-center p-4">
+  <div id="app-container" class="booth-container max-w-lg w-full rounded-2xl p-6 md:p-8 my-8">
+    <!-- Header -->
+    <header class="text-center mb-6">
+      <h1 class="text-3xl md:text-4xl font-extrabold text-gray-800">Credit Score Challenge</h1>
+      <p class="text-lg text-green-600 font-semibold mt-1">Guess Your Color, Claim Your Shot! 🍹</p>
+    </header>
+
+    <!-- Uniform Gauge (numbers removed) -->
+    <section class="gauge-card mb-8">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-semibold text-gray-700">Score Gauge</h2>
+        <div class="flex items-center gap-2 text-xs text-gray-500">
+          <span class="hidden sm:inline">Try:</span>
+          <input id="gaugeSlider" type="range" min="0" max="100" step="1" value="50" class="w-44" />
+        </div>
+      </div>
+      <div id="creditGauge" class="gauge" aria-label="Credit score band" role="img"></div>
+      <div id="gLegend" class="g-legend"></div>
+    </section>
+
+    <!-- 1. Question Screen -->
+    <div id="question-screen" class="space-y-6">
+      <div class="p-4 bg-green-50 rounded-xl shadow-inner text-center">
+        <h2 class="text-xl font-bold text-green-800 mb-2">The Credit Behavior Scenario:</h2>
+        <p id="question-text" class="text-2xl font-semibold text-gray-800">Loading Question...</p>
+      </div>
+      <h3 class="text-center text-gray-600 font-medium">What Credit Score Color is this?</h3>
+      <div id="answer-options" class="grid grid-cols-2 gap-4"></div>
+    </div>
+
+    <!-- 2. Result Screen -->
+    <div id="result-screen" class="hidden text-center space-y-6">
+      <div id="result-banner" class="p-4 rounded-xl shadow-lg">
+        <p id="result-text" class="text-2xl font-bold"></p>
+      </div>
+      <div class="p-4 rounded-xl bg-gray-50 border-l-4 border-gray-300">
+        <p class="text-lg font-semibold text-gray-600">The Correct Color Is:</p>
+        <div id="correct-color-box" class="mt-2 inline-block p-3 rounded-lg shadow-md">
+          <p id="correct-color-en" class="text-3xl font-extrabold text-white"></p>
+          <p id="correct-color-ar" class="text-xl font-medium text-white"></p>
+        </div>
+      </div>
+      <div id="description-box" class="p-4 rounded-xl shadow-md border-t-2 border-gray-200">
+        <p class="text-lg font-semibold text-gray-700 mb-2">Why This Color?</p>
+        <p id="description-en" class="text-gray-800"></p>
+        <p id="description-ar" class="text-gray-600 text-sm mt-1"></p>
+      </div>
+      <div class="p-6 rounded-xl bg-amber-50 shadow-inner border border-amber-200">
+        <h3 class="text-2xl font-bold text-amber-700 flex items-center justify-center mb-3">
+          <i data-lucide="award" class="w-6 h-6 mr-2"></i> Your Reward!
+        </h3>
+        <img id="juice-image" src="" alt="Juice Shot Reward" class="mx-auto my-3 rounded-lg shadow-lg" />
+        <p id="juice-flavor" class="text-xl font-semibold text-gray-800"></p>
+        <p class="mt-4 text-green-700 font-extrabold text-lg p-2 bg-green-200 rounded-lg">Show this screen to the counter staff to claim your free shot!</p>
+      </div>
+      <button id="restart-button" class="w-full py-3 bg-blue-600 text-white font-bold rounded-lg shadow-lg hover:bg-blue-700 transition duration-150">Try Another Challenge</button>
+    </div>
+  </div>
+
+  <script>
+    // --- CONSTANTS ---
+    const IMAGE_BASE = 'img';
+
+    // --- MOCK BACKEND DATA ---
+    const colorLookup = {
+      PURPLE: { hex:'#6D3DBA', en:'Elite',    ar:'ممتاز',   flavor:'Blackberry',              descEN:'You have an excellent credit score. Negligible chance of loan failure.', descAR:'لديك تصنيف ائتماني ممتاز مما يعني أن احتمالية تعثرك منخفضة جدًا.' },
+      BLUE:   { hex:'#2E86DE', en:'Ultimate', ar:'جيد جدًا', flavor:'Blueberry',              descEN:'You have a good credit score. You rarely miss payments.',                   descAR:'لديك تصنيف ائتماني جيد جدًا مما يعني أنك نادرًا ما تتخلف عن السداد.' },
+      GREEN:  { hex:'#2ECC71', en:'Prime',    ar:'جيد',      flavor:'Apple & Cucumber Shot',  descEN:'You have an average credit score. You have failed a few times on repayments.', descAR:'لديك تصنيف ائتماني جيد مما يعني أنك تخلفت عن السداد في بعض الأحيان.' },
+      YELLOW: { hex:'#F1C40F', en:'Severe',   ar:'صعب',      flavor:'Lemon & Ginger',         descEN:'You have a below-average credit score. You have failed multiple times.',    descAR:'لديك تصنيف ائتماني صعب مما يعني أنك تخلفت عن السداد عدة مرات.' },
+      RED:    { hex:'#E74C3C', en:'Risk',     ar:'مخاطرة',   flavor:'Beetroot',                descEN:'You have a poor credit score. High chances of rejection.',                   descAR:'لديك تصنيف ائتماني ضعيف مع احتمالية عالية لرفض طلباتك الائتمانية.' }
+    };
+
+    const initialQuestions = [
+      { id:1, text:'You always pay loans on time and never miss payments.', answer:'PURPLE' },
+      { id:2, text:'You missed one payment this year but usually pay on time.', answer:'BLUE' },
+      { id:3, text:'You occasionally delay your loan payments.', answer:'GREEN' },
+      { id:4, text:'You have multiple delayed payments and reminders.', answer:'YELLOW' },
+      { id:5, text:"Your loan payment was delayed; it's now legal, and you have also missed your credit card payments.", answer:'RED' }
+    ];
+
+    // --- APPLICATION STATE ---
+    let availableQuestions = [...initialQuestions];
+    let currentQuestion = null;
+
+    // --- DOM ELEMENTS ---
+    const $questionScreen = document.getElementById('question-screen');
+    const $resultScreen = document.getElementById('result-screen');
+    const $questionText = document.getElementById('question-text');
+    const $answerOptions = document.getElementById('answer-options');
+    const $resultBanner = document.getElementById('result-banner');
+    const $resultText = document.getElementById('result-text');
+    const $correctColorBox = document.getElementById('correct-color-box');
+    const $correctColorEn = document.getElementById('correct-color-en');
+    const $correctColorAr = document.getElementById('correct-color-ar');
+    const $descriptionEn = document.getElementById('description-en');
+    const $descriptionAr = document.getElementById('description-ar');
+    const $juiceFlavor = document.getElementById('juice-flavor');
+    const $juiceImage = document.getElementById('juice-image');
+    const $restartButton = document.getElementById('restart-button');
+
+    // --- UNIFORM GAUGE CONFIG ---
+    const CONFIG = {
+      min: 300,
+      max: 900,
+      // Equal-sized segments across the range
+      segments: [
+        { key:'RED',    name:'Risk',     color:'#E74C3C' },
+        { key:'YELLOW', name:'Severe',   color:'#F1C40F' },
+        { key:'GREEN',  name:'Prime',    color:'#2ECC71' },
+        { key:'BLUE',   name:'Ultimate', color:'#2E86DE' },
+        { key:'PURPLE', name:'Elite',    color:'#6D3DBA' },
+      ],
+    };
+
+    const SEG_SIZE = (CONFIG.max - CONFIG.min) / CONFIG.segments.length; // 120 with 300–900
+
+    // Compute segment boundaries uniformly
+    function segBounds(index){
+      const start = CONFIG.min + index * SEG_SIZE;
+      const end   = index === CONFIG.segments.length - 1 ? CONFIG.max : start + SEG_SIZE;
+      return { start, end };
+    }
+
+    function clamp(n,a,b){ return Math.max(a, Math.min(b,n)); }
+
+    // Gauge builder (no numeric labels)
+    function buildGauge(el){
+      const svgNS='http://www.w3.org/2000/svg';
+      const svg=document.createElementNS(svgNS,'svg');
+      svg.setAttribute('viewBox','0 0 1000 500');
+
+      // Track
+      const bg=document.createElementNS(svgNS,'path');
+      bg.setAttribute('d', describeArc(500,480,420,180,0));
+      bg.setAttribute('fill','none'); bg.setAttribute('stroke','rgba(0,0,0,.08)'); bg.setAttribute('stroke-width','32');
+      svg.appendChild(bg);
+
+      // Uniform segments
+      CONFIG.segments.forEach((seg, i)=>{
+        const { start, end } = segBounds(i);
+        seg.start = start; seg.end = end; // persist computed bounds
+        const startAng = mapValueToAngle(start);
+        const endAng   = mapValueToAngle(end);
+        const path = document.createElementNS(svgNS,'path');
+        path.setAttribute('d', describeArc(500,480,420,startAng,endAng));
+        path.setAttribute('fill','none');
+        path.setAttribute('stroke', seg.color);
+        path.setAttribute('stroke-width','32');
+        path.setAttribute('stroke-linecap','round');
+        svg.appendChild(path);
+      });
+
+      // Ticks (no numbers)
+      const ticks=document.createElementNS(svgNS,'g');
+      ticks.setAttribute('opacity','0.5');
+      for(let i=0;i<=10;i++){
+        const v=CONFIG.min + (i/10)*(CONFIG.max-CONFIG.min);
+        const a=mapValueToAngle(v)*Math.PI/180; const r1=380,r2=405;
+        const x1=500 + r1*Math.cos(Math.PI-a); const y1=480 - r1*Math.sin(Math.PI-a);
+        const x2=500 + r2*Math.cos(Math.PI-a); const y2=480 - r2*Math.sin(Math.PI-a);
+        const t=document.createElementNS(svgNS,'line');
+        t.setAttribute('x1',x1); t.setAttribute('y1',y1); t.setAttribute('x2',x2); t.setAttribute('y2',y2);
+        t.setAttribute('stroke','rgba(0,0,0,.22)'); t.setAttribute('stroke-width', i%5===0?'3':'1.5');
+        ticks.appendChild(t);
+      }
+      svg.appendChild(ticks);
+
+      // Needle
+      const needle=document.createElementNS(svgNS,'g');
+      needle.setAttribute('id','needle'); needle.setAttribute('class','g-needle');
+      needle.setAttribute('transform','rotate(-90 500 400)');
+      const pointer=document.createElementNS(svgNS,'rect');
+      pointer.setAttribute('x','498'); pointer.setAttribute('y','160'); pointer.setAttribute('width','4'); pointer.setAttribute('height','250'); pointer.setAttribute('rx','2'); pointer.setAttribute('class','g-needle-shaft');
+      const shaft=document.createElementNS(svgNS,'path');
+      shaft.setAttribute('class','g-needle-shaft'); shaft.setAttribute('d','M500,400 L490,430 L510,430 Z');
+      const cap=document.createElementNS(svgNS,'circle'); cap.setAttribute('cx','500'); cap.setAttribute('cy','400'); cap.setAttribute('r','12'); cap.setAttribute('class','g-needle-cap');
+      needle.appendChild(pointer); needle.appendChild(shaft); needle.appendChild(cap);
+      svg.appendChild(needle);
+
+      // Band readout only
+      const ro=document.createElement('div'); ro.className='g-readout'; ro.innerHTML=`<div class="g-band" id="bandText">—</div>`;
+      el.appendChild(svg); el.appendChild(ro);
+
+      // Legend
+      const legend = document.getElementById('gLegend');
+      legend.innerHTML='';
+      CONFIG.segments.forEach(seg=>{
+        const it=document.createElement('div'); it.className='item';
+        it.innerHTML=`<span class="sw" style="background:${seg.color}"></span>${seg.name}`;
+        legend.appendChild(it);
+      });
+    }
+
+    function mapValueToAngle(value){
+      const v=clamp(value, CONFIG.min, CONFIG.max);
+      const t=(v-CONFIG.min)/(CONFIG.max-CONFIG.min); // 0→1
+      return 180*(1-t); // 180→0 left→right
+    }
+
+    function describeArc(cx,cy,r,startAngle,endAngle){
+      const start=polar(cx,cy,r,endAngle); const end=polar(cx,cy,r,startAngle);
+      const largeArc = Math.abs(endAngle-startAngle) <= 180 ? 0 : 1;
+      return ['M',start.x,start.y,'A',r,r,0,largeArc,0,end.x,end.y].join(' ');
+    }
+    function polar(cx,cy,r,deg){ const a=deg*Math.PI/180; return { x: cx + r*Math.cos(Math.PI-a), y: cy - r*Math.sin(Math.PI-a) }; }
+
+    function findSegmentByScore(score){
+      return CONFIG.segments.find((s,i,arr)=>{
+        const { start, end } = segBounds(i);
+        return score>=start && (i===arr.length-1 ? score<=end : score<end);
+      });
+    }
+
+    function midOfSegment(key){
+      const i = CONFIG.segments.findIndex(s=>s.key===key);
+      if(i<0) return (CONFIG.min+CONFIG.max)/2;
+      const { start, end } = segBounds(i);
+      return Math.round((start+end)/2);
+    }
+
+    function setCreditScore(score){
+      const s = clamp(score, CONFIG.min, CONFIG.max);
+      const angle = mapValueToAngle(s);
+      const needle=document.getElementById('needle');
+      const bandText=document.getElementById('bandText');
+      const seg=findSegmentByScore(s);
+      if(needle){ needle.style.transform = `rotate(${angle-90}deg)`; }
+      if(bandText){ bandText.textContent = seg ? seg.name.toUpperCase() : ''; }
+      const host=document.getElementById('creditGauge');
+      if(host){ host.setAttribute('aria-label', `Credit score band: ${seg?seg.name:''}`); }
+    }
+
+    // --- Quiz Logic ---
+    function getRandomQuestion(){
+      if(availableQuestions.length===0){ availableQuestions=[...initialQuestions]; }
+      const index=Math.floor(Math.random()*availableQuestions.length);
+      currentQuestion=availableQuestions[index];
+      availableQuestions.splice(index,1);
+      return currentQuestion;
+    }
+
+    function showQuestionScreen(){
+      $resultScreen.classList.add('hidden');
+      $questionScreen.classList.remove('hidden');
+      const q=getRandomQuestion();
+      $questionText.textContent=q.text;
+
+      $answerOptions.innerHTML='';
+      Object.keys(colorLookup).forEach(colorKey=>{
+        const colorData=colorLookup[colorKey];
+        const btn=document.createElement('button');
+        const textColor=(colorKey==='GREEN'||colorKey==='YELLOW') ? 'text-gray-900' : 'text-white';
+        btn.className=`color-button w-full py-4 rounded-xl font-bold text-xl ${textColor} hover:brightness-110 transition duration-150`;
+        btn.style.backgroundColor=colorData.hex; btn.innerHTML = `<div class='flex items-center justify-center gap-2'>
+  <img src="${IMAGE_BASE}/${colorKey === 'PURPLE' ? '01-blackberry.png' : colorKey === 'BLUE' ? '02-blueberry.png' : colorKey === 'GREEN' ? '03-apple-cucumber.png' : colorKey === 'YELLOW' ? '04-lemon-ginger.png' : '05-beetroot.png'}" class='w-6 h-6 rounded' />
+  <span>${colorKey}</span>
+</div>`; btn.dataset.answer=colorKey;
+        btn.onclick=()=>handleAnswer(colorKey);
+        $answerOptions.appendChild(btn);
+      });
+
+      // Reset gauge to center of Prime
+      setCreditScore(midOfSegment('GREEN'));
+    }
+
+    function handleAnswer(userAnswer){
+      if(!currentQuestion) return;
+      const correct=currentQuestion.answer;
+      const isCorrect=userAnswer===correct;
+      showResultScreen(isCorrect, correct);
+    }
+
+    function showResultScreen(isCorrect, correctAnswer){
+      $questionScreen.classList.add('hidden');
+      $resultScreen.classList.remove('hidden');
+      const correctData=colorLookup[correctAnswer];
+
+      if(isCorrect){
+        $resultBanner.className='p-4 rounded-xl shadow-lg bg-green-100 border-l-4 border-green-500';
+        $resultText.textContent='Nailed It! You Got the Score!';
+        $resultText.classList.remove('text-red-700');
+        $resultText.classList.add('text-green-700');
+      } else {
+        $resultBanner.className='p-4 rounded-xl shadow-lg bg-red-100 border-l-4 border-red-500';
+        $resultText.textContent=`Good Try! The Correct Color Was ${correctAnswer}.`;
+        $resultText.classList.remove('text-green-700');
+        $resultText.classList.add('text-red-700');
+      }
+
+      // Correct answer details
+      $correctColorBox.style.backgroundColor=correctData.hex;
+      $correctColorEn.textContent=`${correctAnswer} (${correctData.en})`;
+      $correctColorAr.textContent=correctData.ar;
+      $descriptionEn.textContent=correctData.descEN;
+      $descriptionAr.textContent=correctData.descAR;
+      $juiceFlavor.textContent=`You've earned the ${correctAnswer} Shot (${correctData.flavor} flavor)!`;
+      const hex=correctData.hex.substring(1);
+      $juiceImage.src = `${IMAGE_BASE}/${correctAnswer === 'PURPLE' ? '01-blackberry.png' : correctAnswer === 'BLUE' ? '02-blueberry.png' : correctAnswer === 'GREEN' ? '03-apple-cucumber.png' : correctAnswer === 'YELLOW' ? '04-lemon-ginger.png' : '05-beetroot.png'}`;
+      $juiceImage.onerror = () => { $juiceImage.src = `${IMAGE_BASE}/2ECC71/ffffff?text=Juice+Shot`; };
+
+      // Move gauge needle to the center of the correct band
+      setCreditScore(midOfSegment(correctAnswer));
+    }
+
+    function initApp(){ currentQuestion=null; showQuestionScreen(); }
+
+    $restartButton.addEventListener('click', initApp);
+
+    // Gauge init + slider
+    const host=document.getElementById('creditGauge');
+    buildGauge(host);
+    setCreditScore(midOfSegment('GREEN'));
+
+    document.getElementById('gaugeSlider').addEventListener('input', (e)=>{
+      const t = Number(e.target.value)/100; // 0→1
+      const score = Math.round(CONFIG.min + t*(CONFIG.max-CONFIG.min));
+      setCreditScore(score);
+    });
+
+    window.addEventListener('load', ()=>{ lucide.createIcons(); initApp(); });
+  </script>
+</body>
+</html>
